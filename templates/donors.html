@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h3 class="fw-bold">Donors</h3>
+  <a class="btn btn-danger" href="{{ url_for('donor_add') }}">+ Add Donor</a>
+</div>
+
+<form class="mb-3" method="get">
+  <div class="input-group">
+    <input class="form-control" name="q" value="{{ q }}" placeholder="Search by name, phone, or blood group">
+    <button class="btn btn-outline-danger">Search</button>
+  </div>
+</form>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead class="table-dark">
+        <tr>
+          <th>Name</th><th>Age</th><th>Weight</th><th>Group</th><th>Phone</th><th>Last Donation</th><th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in donors %}
+        <tr class="hover-row">
+          <td><a href="{{ url_for('donor_view', donor_id=d.id) }}" class="link-light fw-semibold">{{ d.name }}</a></td>
+          <td>{{ d.age }}</td>
+          <td>{{ "%.1f"|format(d.weight) }} kg</td>
+          <td><span class="badge bg-danger-subtle border border-danger text-danger">{{ d.blood_group }}</span></td>
+          <td>{{ d.phone }}</td>
+          <td>{{ d.last_donation_date or '-' }}</td>
+          <td class="text-end">
+            <a class="btn btn-sm btn-outline-light" href="{{ url_for('donor_view', donor_id=d.id) }}">View</a>
+            <a class="btn btn-sm btn-outline-warning" href="{{ url_for('donor_edit', donor_id=d.id) }}">Edit</a>
+            <form action="{{ url_for('donor_delete', donor_id=d.id) }}" method="post" class="d-inline" onsubmit="return confirm('Delete donor?')">
+              <button class="btn btn-sm btn-outline-danger">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center text-secondary">No donors yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

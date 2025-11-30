@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h3 class="fw-bold">Emergency Requests</h3>
+  <div class="btn-group">
+    <a class="btn btn-sm {% if current_status=='pending' %}btn-danger{% else %}btn-outline-danger{% endif %}" href="{{ url_for('emergency', status='pending') }}">Pending</a>
+    <a class="btn btn-sm {% if current_status=='approved' %}btn-danger{% else %}btn-outline-danger{% endif %}" href="{{ url_for('emergency', status='approved') }}">Approved</a>
+    <a class="btn btn-sm {% if current_status=='rejected' %}btn-danger{% else %}btn-outline-danger{% endif %}" href="{{ url_for('emergency', status='rejected') }}">Rejected</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table align-middle">
+      <thead class="table-dark">
+        <tr><th>Name</th><th>Contact</th><th>Blood</th><th>Units</th><th>Status</th><th>Date</th><th class="text-end">Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for r in reqs %}
+        <tr class="hover-row">
+          <td>{{ r.name }}</td>
+          <td>{{ r.phone }}<br><small class="text-secondary">{{ r.email or '' }}</small></td>
+          <td><span class="badge bg-danger-subtle border border-danger text-danger">{{ r.blood_group }}</span></td>
+          <td>{{ r.units }}</td>
+          <td>
+            <span class="badge {% if r.status=='pending' %}bg-warning{% elif r.status=='approved' %}bg-success{% else %}bg-secondary{% endif %}">{{ r.status }}</span>
+          </td>
+          <td>{{ r.request_date.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td class="text-end">
+            <a class="btn btn-sm btn-outline-light" href="{{ url_for('emergency_view', req_id=r.id) }}">View</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center text-secondary">No requests found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

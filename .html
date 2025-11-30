@@ -1,0 +1,207 @@
+Here’s the rendered Dashboard HTML using assumed (duplicate) dataset values. Save as dashboard_rendered.html and open in a browser.
+
+```html
+<!doctype html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Blood Bank — Dashboard</title>
+
+  <!-- Bootstrap -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --red:#dc3545;
+      --red-dark:#b02a37;
+      --bg:#0b0b0c;
+      --text:#e7e7e7;
+      --glass: rgba(255,255,255,.03);
+      --border: rgba(220,53,69, .3);
+    }
+    *{ font-family: 'Poppins', system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body{ background: radial-gradient(1200px 600px at 80% -20%, rgba(220,53,69,.08), transparent 60%), #0b0b0c; color: var(--text); }
+
+    /* Animated background drops */
+    .bg-animated { position: fixed; inset:0; z-index:-1; overflow:hidden; }
+    .bg-animated .drop { position:absolute; width:14px; height:14px; background:var(--red); border-radius:50%; box-shadow:0 0 40px rgba(220,53,69,.35); opacity:.6; animation: float 12s linear infinite; }
+    .bg-animated .d1{ left:10%; bottom:-20px; animation-delay:0s; }
+    .bg-animated .d2{ left:50%; bottom:-40px; animation-delay:2s; }
+    .bg-animated .d3{ left:85%; bottom:-60px; animation-delay:4s; }
+    @keyframes float{ 0%{ transform: translateY(0) scale(1);} 50%{ transform: translateY(-50vh) scale(1.2);} 100%{ transform: translateY(-100vh) scale(1);} }
+
+    .card { background: var(--glass); border: 1px solid var(--border); border-radius: 14px; }
+    .card.glass { backdrop-filter: blur(6px); }
+    .hover-row:hover { background-color: rgba(255,255,255,.03); transition: .2s; }
+    .hover-rise { transition: transform .25s ease; }
+    .hover-rise:hover { transform: translateY(-4px); }
+
+    .kpi { border-left:6px solid var(--red); }
+    .kpi .kpi-icon { font-size:32px; }
+
+    .btn-danger { --bs-btn-bg: var(--red); --bs-btn-border-color: var(--red); --bs-btn-hover-bg: var(--red-dark); }
+    .btn-outline-danger { --bs-btn-color: var(--red); --bs-btn-border-color: var(--red); --bs-btn-hover-bg: rgba(220,53,69,.1); }
+
+    .table-dark { background:#111; }
+    .badge.bg-danger-subtle { background: rgba(220,53,69,.08) !important; color: var(--red) !important; }
+
+    .navbar .nav-link { transition: color .2s, transform .2s; }
+    .navbar .nav-link:hover { color: var(--red); transform: translateY(-1px); }
+  </style>
+</head>
+<body>
+  <!-- Background animation -->
+  <div class="bg-animated">
+    <div class="drop d1"></div>
+    <div class="drop d2"></div>
+    <div class="drop d3"></div>
+  </div>
+
+  <!-- Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-black border-bottom border-danger sticky-top">
+    <div class="container-fluid">
+      <a class="navbar-brand fw-bold text-danger" href="#">🩸 BloodBank</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="nav">
+        <ul class="navbar-nav me-auto">
+          <li class="nav-item"><a class="nav-link active" href="#">Dashboard</a></li>
+          <li class="nav-item"><a class="nav-link" href="#">Donors</a></li>
+          <li class="nav-item"><a class="nav-link" href="#">Stock</a></li>
+          <li class="nav-item"><a class="nav-link" href="#">Emergency</a></li>
+        </ul>
+        <div class="d-flex align-items-center gap-3">
+          <span class="text-secondary small">Hi, Administrator</span>
+          <a class="btn btn-sm btn-outline-danger" href="#">Logout</a>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Rendered content of your dashboard.html -->
+  <main class="container py-4 position-relative">
+    <div class="d-flex align-items-center justify-content-between mb-4">
+      <h2 class="fw-bold">Dashboard</h2>
+      <a class="btn btn-outline-danger" href="/request-blood">Public Request Form</a>
+    </div>
+
+    <!-- KPIs (assumed duplicate dataset totals) -->
+    <div class="row g-3">
+      <div class="col-md-4">
+        <div class="card kpi">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <div class="text-secondary small">Total Donors</div>
+                <div class="display-6 fw-bold">162</div>
+              </div>
+              <div class="kpi-icon text-danger">👤</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card kpi">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <div class="text-secondary small">Pending Requests</div>
+                <div class="display-6 fw-bold">8</div>
+              </div>
+              <div class="kpi-icon text-danger">🚨</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card kpi">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <div class="text-secondary small">Low Stock Groups</div>
+                <div class="display-6 fw-bold">3</div>
+              </div>
+              <div class="kpi-icon text-danger">🩸</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chart -->
+    <div class="card mt-4">
+      <div class="card-body">
+        <div class="d-flex flex-wrap align-items-center justify-content-between">
+          <h5 class="mb-3 fw-bold">Stock Overview</h5>
+        </div>
+        <canvas id="stockChart" height="110"></canvas>
+      </div>
+    </div>
+
+    <!-- Low stock alert (threshold ~5) -->
+    <div class="alert alert-danger mt-4">
+      <strong>Low stock alert:</strong>
+      <span class="badge bg-dark border border-danger me-1">B- (4)</span>
+      <span class="badge bg-dark border border-danger me-1">O- (2)</span>
+      <span class="badge bg-dark border border-danger me-1">AB- (3)</span>
+    </div>
+  </main>
+
+  <footer class="text-center text-secondary py-4 small">© 2025 BloodBank — Built with Flask</footer>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <script>
+    // Assumed aggregated stock values by blood group (duplicates merged upstream)
+    const stockData = {
+      labels: ["A+","A-","B+","B-","O+","O-","AB+","AB-"],
+      values: [28, 10, 22, 4, 45, 2, 11, 3]
+    };
+  </script>
+
+  <!-- Inline chart init so this file works standalone -->
+  <script>
+    (function(){
+      const ctx = document.getElementById('stockChart');
+      if(!ctx || !window.Chart || !stockData) return;
+
+      const colors = [
+        '#dc3545','#b02a37','#ff6b6b','#c92a2a',
+        '#ef233c','#ff4d6d','#e03131','#a4161a'
+      ];
+
+      new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: stockData.labels,
+          datasets: [{
+            label: 'Units',
+            data: stockData.values,
+            backgroundColor: colors.map((c,i)=> colors[i%colors.length]),
+            borderColor: colors.map((c,i)=> colors[i%colors.length]),
+            borderWidth: 1
+          }]
+        },
+        options: {
+          scales: { y: { beginAtZero: true, ticks: { precision:0 } } },
+          plugins: {
+            legend: { labels: { color: '#e7e7e7' } },
+            tooltip: { backgroundColor: '#111' }
+          }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
+```
+
+Want me to generate a second version that visually shows duplicate labels in the chart too (e.g., two “O+” bars), or keep it aggregated like above?

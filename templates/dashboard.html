@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-4">
+  <h2 class="fw-bold">Dashboard</h2>
+  <a class="btn btn-outline-danger" href="{{ url_for('request_blood_public') }}">Public Request Form</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-md-4">
+    <div class="card kpi">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-secondary small">Total Donors</div>
+            <div class="display-6 fw-bold">{{ total_donors }}</div>
+          </div>
+          <div class="kpi-icon text-danger">👤</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card kpi">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-secondary small">Pending Requests</div>
+            <div class="display-6 fw-bold">{{ pending_requests }}</div>
+          </div>
+          <div class="kpi-icon text-danger">🚨</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card kpi">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-secondary small">Low Stock Groups</div>
+            <div class="display-6 fw-bold">{{ low|length }}</div>
+          </div>
+          <div class="kpi-icon text-danger">🩸</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mt-4">
+  <div class="card-body">
+    <div class="d-flex flex-wrap align-items-center justify-content-between">
+      <h5 class="mb-3 fw-bold">Stock Overview</h5>
+    </div>
+    <canvas id="stockChart" height="110"></canvas>
+  </div>
+</div>
+
+{% if low %}
+<div class="alert alert-danger mt-4">
+  <strong>Low stock alert:</strong>
+  {% for s in low %}
+    <span class="badge bg-dark border border-danger me-1">{{ s.blood_group }} ({{ s.units }})</span>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const stockData = {
+    labels: {{ chart_labels|tojson }},
+    values: {{ chart_values|tojson }}
+
+
+  };
+</script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endblock %}

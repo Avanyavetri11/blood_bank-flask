@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6">
+    <div class="card glass">
+      <div class="card-body">
+        <h3 class="fw-bold">Adjust Stock: <span class="text-danger">{{ s.blood_group }}</span></h3>
+        <form method="post" class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label">Units</label>
+            <input type="number" name="units" min="1" class="form-control" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Action</label>
+            <select name="action" class="form-select">
+              <option value="add">Add</option>
+              <option value="reduce">Reduce</option>
+            </select>
+          </div>
+          <div class="col-12">
+            <button class="btn btn-danger">Update</button>
+            <a class="btn btn-outline-light" href="{{ url_for('stock') }}">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

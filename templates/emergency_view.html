@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="card glass">
+      <div class="card-body">
+        <h3 class="fw-bold">Request #{{ req.id }}</h3>
+        <div class="row small mt-2">
+          <div class="col-md-6">Name: <strong>{{ req.name }}</strong></div>
+          <div class="col-md-6">Phone: <strong>{{ req.phone }}</strong></div>
+          <div class="col-md-6 mt-2">Email: <strong>{{ req.email or '-' }}</strong></div>
+          <div class="col-md-6 mt-2">Blood: <span class="badge bg-danger-subtle border border-danger text-danger">{{ req.blood_group }}</span></div>
+          <div class="col-md-6 mt-2">Units: <strong>{{ req.units }}</strong></div>
+          <div class="col-md-6 mt-2">Status: <span class="badge {% if req.status=='pending' %}bg-warning{% elif req.status=='approved' %}bg-success{% else %}bg-secondary{% endif %}">{{ req.status }}</span></div>
+          <div class="col-md-12 mt-2">Requested at: <strong>{{ req.request_date.strftime('%Y-%m-%d %H:%M') }}</strong></div>
+        </div>
+        <form method="post" class="mt-4 d-flex gap-2">
+          <button name="action" value="approve" class="btn btn-success" {% if req.status=='approved' %}disabled{% endif %}>Approve</button>
+          <button name="action" value="reject" class="btn btn-outline-danger" {% if req.status=='rejected' %}disabled{% endif %}>Reject</button>
+          <button name="action" value="pending" class="btn btn-outline-light" {% if req.status=='pending' %}disabled{% endif %}>Set Pending</button>
+          <a class="btn btn-secondary ms-auto" href="{{ url_for('emergency') }}">Back</a>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
