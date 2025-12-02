@@ -1,13 +1,9 @@
-import os
-from datetime import datetime, date
+from datetime import datetime
 from functools import wraps
 import smtplib
 from email.mime.text import MIMEText
 
-from flask import (
-    Flask, render_template, request, redirect,
-    url_for, session, flash, jsonify, abort
-)
+from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -55,10 +51,10 @@ class EmergencyRequest(db.Model):
     phone = db.Column(db.String(20), nullable=False)
     blood_group = db.Column(db.String(4), nullable=False)
     units = db.Column(db.Integer, nullable=False, default=1)
-    status = db.Column(db.String(20), nullable=False, default="pending")  # pending/approved/rejected
+    status = db.Column(db.String(20), nullable=False, default="pending")
     request_date = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
-# Utility
+# Helpers
 def login_required(f):
     @wraps(f)
     def wrapper(*args, **kwargs):
@@ -67,12 +63,22 @@ def login_required(f):
         return f(*args, **kwargs)
     return wrapper
 
+@app.context_processor
+def inject_globals():
+    return dict(BLOOD_GROUPS=BLOOD_GROUPS, current_year=datetime.utcnow().year)
+
 def init_db_and_seed():
     db.create_all()
     # Seed stock groups
     if BloodStock.query.count() == 0:
         for g in BLOOD_GROUPS:
             db.session.add(BloodStock(blood_group=g, units=0))
+        db.session.commit()
+        # Optional demo units so chart isn't empty
+        demo = {"A+": 12, "A-": 7, "B+": 9, "B-": 3, "O+": 20, "O-": 2, "AB+": 4, "AB-": 1}
+        for bg, units in demo.items():
+            s = BloodStock.query.filter_by(blood_group=bg).first()
+            if s: s.units = units
         db.session.commit()
     # Seed admin
     if Admin.query.count() == 0:
@@ -81,61 +87,44 @@ def init_db_and_seed():
             full_name=app.config["DEFAULT_ADMIN_NAME"],
             password_hash=generate_password_hash(app.config["DEFAULT_ADMIN_PASSWORD"])
         )
-        db.session.add(admin)
-        db.session.commit()
-        print(f"[Init] Admin created -> username: {admin.username} / password: {app.config['DEFAULT_ADMIN_PASSWORD']} (change after login!)")
+        db.session.add(admin); db.session.commit()
+        print(f"[Init] Admin -> {admin.username} / {app.config['DEFAULT_ADMIN_PASSWORD']}")
 
 @app.before_request
 def ensure_db():
-    # Create tables on first request (safe to call repeatedly)
-    if not hasattr(app, "_db_inited"):
+    if not hasattr(app, "_db_ready"):
         init_db_and_seed()
-        app._db_inited = True
+        app._db_ready = True
 
 def adjust_stock(blood_group: str, delta: int) -> bool:
-    stock = BloodStock.query.filter_by(blood_group=blood_group).first()
-    if not stock:
+    s = BloodStock.query.filter_by(blood_group=blood_group).first()
+    if not s:
         return False
-    if delta < 0 and stock.units + delta < 0:
+    if delta < 0 and s.units + delta < 0:
         return False
-    stock.units += delta
-    db.session.commit()
-    return True
+    s.units += delta
+    return True  # caller will commit
 
 def low_stock_groups():
-    threshold = app.config["LOW_STOCK_THRESHOLD"]
-    low = BloodStock.query.filter(BloodStock.units < threshold).all()
-    return low
+    return BloodStock.query.filter(BloodStock.units < app.config["LOW_STOCK_THRESHOLD"]).all()
 
 def send_email_if_enabled(to_email: str, subject: str, body: str):
-    if not app.config["ENABLE_EMAIL_NOTIFICATIONS"]:
+    if not app.config["ENABLE_EMAIL_NOTIFICATIONS"] or not to_email:
         return
-    if not to_email:
-        return
-    host = app.config["SMTP_HOST"]
-    user = app.config["SMTP_USER"]
-    pwd = app.config["SMTP_PASSWORD"]
-    port = app.config["SMTP_PORT"]
-    use_tls = app.config["SMTP_USE_TLS"]
+    host = app.config["SMTP_HOST"]; user = app.config["SMTP_USER"]; pwd = app.config["SMTP_PASSWORD"]
+    port = app.config["SMTP_PORT"]; use_tls = app.config["SMTP_USE_TLS"]
     if not host or not user or not pwd:
         print("[Email] SMTP not configured. Skipping.")
         return
     try:
-        msg = MIMEText(body)
-        msg["Subject"] = subject
-        msg["From"] = user
-        msg["To"] = to_email
-        server = smtplib.SMTP(host, port)
-        if use_tls:
-            server.starttls()
-        server.login(user, pwd)
-        server.sendmail(user, [to_email], msg.as_string())
-        server.quit()
-        print(f"[Email] Sent to {to_email}")
+        msg = MIMEText(body); msg["Subject"] = subject; msg["From"] = user; msg["To"] = to_email
+        server = smtplib.SMTP(host, port); 
+        if use_tls: server.starttls()
+        server.login(user, pwd); server.sendmail(user, [to_email], msg.as_string()); server.quit()
     except Exception as e:
         print(f"[Email] Failed: {e}")
 
-# Routes: Auth
+# Auth
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
@@ -156,40 +145,38 @@ def logout():
     flash("Logged out", "info")
     return redirect(url_for("login"))
 
-# Routes: Dashboard
 @app.route("/")
 @login_required
 def dashboard():
     total_donors = Donor.query.count()
     pending_requests = EmergencyRequest.query.filter_by(status="pending").count()
-    stock = BloodStock.query.order_by(BloodStock.blood_group).all()
-    low = low_stock_groups()
-    chart_labels = [s.blood_group for s in stock]
-    chart_values = [s.units for s in stock]
+    stock_rows = BloodStock.query.order_by(BloodStock.blood_group).all()
+    low = BloodStock.query.filter(BloodStock.units < app.config["LOW_STOCK_THRESHOLD"]).all()
+    chart_labels = [s.blood_group for s in stock_rows]
+    chart_values = [s.units for s in stock_rows]
     return render_template(
         "dashboard.html",
         total_donors=total_donors,
         pending_requests=pending_requests,
-        stock=stock,
         low=low,
         chart_labels=chart_labels,
         chart_values=chart_values
     )
 
-# Routes: Donors
+# Donors
 @app.route("/donors")
 @login_required
 def donors():
     q = request.args.get("q", "").strip()
-    donors = Donor.query
+    query = Donor.query
     if q:
-        donors = donors.filter(
+        query = query.filter(
             (Donor.name.ilike(f"%{q}%")) |
             (Donor.phone.ilike(f"%{q}%")) |
             (Donor.blood_group.ilike(f"%{q}%"))
         )
-    donors = donors.order_by(Donor.name.asc()).all()
-    return render_template("donors.html", donors=donors, q=q)
+    rows = query.order_by(Donor.name.asc()).all()
+    return render_template("donors.html", donors=rows, q=q)
 
 @app.route("/donors/add", methods=["GET","POST"])
 @login_required
@@ -201,25 +188,16 @@ def donor_add():
         blood_group = request.form.get("blood_group")
         phone = request.form.get("phone","").strip()
         address = request.form.get("address","").strip()
-        # Validations
         if age < 18 or age > 60:
-            flash("Age must be between 18 and 60.", "warning")
-            return render_template("donor_add.html", BLOOD_GROUPS=BLOOD_GROUPS)
+            flash("Age must be between 18 and 60.", "warning"); return render_template("donor_add.html")
         if weight <= 50:
-            flash("Weight must be greater than 50 kg.", "warning")
-            return render_template("donor_add.html", BLOOD_GROUPS=BLOOD_GROUPS)
+            flash("Weight must be greater than 50 kg.", "warning"); return render_template("donor_add.html")
         if blood_group not in BLOOD_GROUPS:
-            flash("Invalid blood group.", "warning")
-            return render_template("donor_add.html", BLOOD_GROUPS=BLOOD_GROUPS)
-        donor = Donor(
-            name=name, age=age, weight=weight,
-            blood_group=blood_group, phone=phone, address=address
-        )
-        db.session.add(donor)
-        db.session.commit()
-        flash("Donor added.", "success")
-        return redirect(url_for("donors"))
-    return render_template("donor_add.html", BLOOD_GROUPS=BLOOD_GROUPS)
+            flash("Invalid blood group.", "warning"); return render_template("donor_add.html")
+        d = Donor(name=name, age=age, weight=weight, blood_group=blood_group, phone=phone, address=address)
+        db.session.add(d); db.session.commit()
+        flash("Donor added.", "success"); return redirect(url_for("donors"))
+    return render_template("donor_add.html")
 
 @app.route("/donors/<int:donor_id>/edit", methods=["GET","POST"])
 @login_required
@@ -233,25 +211,19 @@ def donor_edit(donor_id):
         donor.phone = request.form.get("phone","").strip()
         donor.address = request.form.get("address","").strip()
         if donor.age < 18 or donor.age > 60:
-            flash("Age must be between 18 and 60.", "warning")
-            return render_template("donor_edit.html", donor=donor, BLOOD_GROUPS=BLOOD_GROUPS)
+            flash("Age must be between 18 and 60.", "warning"); return render_template("donor_edit.html", donor=donor)
         if donor.weight <= 50:
-            flash("Weight must be greater than 50 kg.", "warning")
-            return render_template("donor_edit.html", donor=donor, BLOOD_GROUPS=BLOOD_GROUPS)
+            flash("Weight must be greater than 50 kg.", "warning"); return render_template("donor_edit.html", donor=donor)
         if donor.blood_group not in BLOOD_GROUPS:
-            flash("Invalid blood group.", "warning")
-            return render_template("donor_edit.html", donor=donor, BLOOD_GROUPS=BLOOD_GROUPS)
-        db.session.commit()
-        flash("Donor updated.", "success")
-        return redirect(url_for("donors"))
-    return render_template("donor_edit.html", donor=donor, BLOOD_GROUPS=BLOOD_GROUPS)
+            flash("Invalid blood group.", "warning"); return render_template("donor_edit.html", donor=donor)
+        db.session.commit(); flash("Donor updated.", "success"); return redirect(url_for("donors"))
+    return render_template("donor_edit.html", donor=donor)
 
 @app.route("/donors/<int:donor_id>/delete", methods=["POST"])
 @login_required
 def donor_delete(donor_id):
     donor = Donor.query.get_or_404(donor_id)
-    db.session.delete(donor)
-    db.session.commit()
+    db.session.delete(donor); db.session.commit()
     flash("Donor deleted.", "info")
     return redirect(url_for("donors"))
 
@@ -270,33 +242,25 @@ def donor_donate(donor_id):
     date_str = request.form.get("date")
     donated_at = datetime.utcnow()
     if date_str:
-        try:
-            donated_at = datetime.strptime(date_str, "%Y-%m-%d")
-        except:
-            pass
+        try: donated_at = datetime.strptime(date_str, "%Y-%m-%d")
+        except: pass
     if units <= 0:
-        flash("Units must be positive.", "warning")
-        return redirect(url_for("donor_view", donor_id=donor_id))
-    # Add donation
+        flash("Units must be positive.", "warning"); return redirect(url_for("donor_view", donor_id=donor_id))
     donation = Donation(donor_id=donor.id, units=units, donated_at=donated_at)
     donor.last_donation_date = donated_at.date()
     db.session.add(donation)
-    # Increase stock
     if not adjust_stock(donor.blood_group, units):
-        db.session.rollback()
-        flash("Failed to update stock.", "danger")
+        db.session.rollback(); flash("Failed to update stock.", "danger")
         return redirect(url_for("donor_view", donor_id=donor_id))
-    db.session.commit()
-    flash("Donation recorded and stock updated.", "success")
+    db.session.commit(); flash("Donation recorded and stock updated.", "success")
     return redirect(url_for("donor_view", donor_id=donor_id))
 
-# Routes: Stock
+# Stock
 @app.route("/stock")
 @login_required
 def stock():
-    stock = BloodStock.query.order_by(BloodStock.blood_group).all()
-    threshold = app.config["LOW_STOCK_THRESHOLD"]
-    return render_template("stock.html", stock=stock, threshold=threshold)
+    rows = BloodStock.query.order_by(BloodStock.blood_group).all()
+    return render_template("stock.html", stock=rows, threshold=app.config["LOW_STOCK_THRESHOLD"])
 
 @app.route("/stock/<int:stock_id>/edit", methods=["GET","POST"])
 @login_required
@@ -306,17 +270,14 @@ def stock_edit(stock_id):
         action = request.form.get("action")
         units = int(request.form.get("units") or 0)
         if units <= 0:
-            flash("Units must be positive.", "warning")
-            return render_template("stock_edit.html", s=s)
+            flash("Units must be positive.", "warning"); return render_template("stock_edit.html", s=s)
         delta = units if action == "add" else -units
         if not adjust_stock(s.blood_group, delta):
-            flash("Insufficient stock to reduce.", "danger")
-            return render_template("stock_edit.html", s=s)
-        flash("Stock updated.", "success")
-        return redirect(url_for("stock"))
+            flash("Insufficient stock to reduce.", "danger"); return render_template("stock_edit.html", s=s)
+        db.session.commit(); flash("Stock updated.", "success"); return redirect(url_for("stock"))
     return render_template("stock_edit.html", s=s)
 
-# Routes: Emergency
+# Emergency
 @app.route("/emergency")
 @login_required
 def emergency():
@@ -324,8 +285,8 @@ def emergency():
     q = EmergencyRequest.query
     if status in ["pending","approved","rejected"]:
         q = q.filter_by(status=status)
-    requests_ = q.order_by(EmergencyRequest.request_date.desc()).all()
-    return render_template("emergency.html", reqs=requests_, current_status=status)
+    rows = q.order_by(EmergencyRequest.request_date.desc()).all()
+    return render_template("emergency.html", reqs=rows, current_status=status)
 
 @app.route("/emergency/<int:req_id>", methods=["GET","POST"])
 @login_required
@@ -334,41 +295,29 @@ def emergency_view(req_id):
     if request.method == "POST":
         action = request.form.get("action")
         if action == "approve":
-            # Check stock
             stock = BloodStock.query.filter_by(blood_group=req.blood_group).first()
             if not stock or stock.units < req.units:
                 flash("Not enough stock to approve this request.", "danger")
                 return render_template("emergency_view.html", req=req)
-            # Reduce stock + mark approved
             if adjust_stock(req.blood_group, -req.units):
-                req.status = "approved"
-                db.session.commit()
-                # Notify (optional)
-                send_email_if_enabled(
-                    req.email,
-                    "Blood Request Approved",
-                    f"Your request for {req.units} units of {req.blood_group} has been approved."
-                )
+                req.status = "approved"; db.session.commit()
+                send_email_if_enabled(req.email, "Blood Request Approved",
+                                      f"Your request for {req.units} units of {req.blood_group} has been approved.")
                 flash("Request approved. Stock updated.", "success")
             else:
                 flash("Failed to update stock.", "danger")
         elif action == "reject":
-            req.status = "rejected"
-            db.session.commit()
-            send_email_if_enabled(
-                req.email,
-                "Blood Request Rejected",
-                f"Unfortunately your request for {req.units} units of {req.blood_group} has been rejected."
-            )
+            req.status = "rejected"; db.session.commit()
+            send_email_if_enabled(req.email, "Blood Request Rejected",
+                                  f"Unfortunately your request for {req.units} units of {req.blood_group} was rejected.")
             flash("Request rejected.", "info")
         elif action == "pending":
-            req.status = "pending"
-            db.session.commit()
+            req.status = "pending"; db.session.commit()
             flash("Request set to pending.", "secondary")
         return redirect(url_for("emergency_view", req_id=req.id))
     return render_template("emergency_view.html", req=req)
 
-# Public request form
+# Public request
 @app.route("/request-blood", methods=["GET","POST"])
 def request_blood_public():
     if request.method == "POST":
@@ -379,24 +328,18 @@ def request_blood_public():
         units = int(request.form.get("units") or 1)
         if not name or not phone or blood_group not in BLOOD_GROUPS or units <= 0:
             flash("Please fill all required fields correctly.", "warning")
-            return render_template("emergency_request_public.html", BLOOD_GROUPS=BLOOD_GROUPS)
-        req = EmergencyRequest(
-            name=name, phone=phone, email=email,
-            blood_group=blood_group, units=units, status="pending"
-        )
-        db.session.add(req)
-        db.session.commit()
+            return render_template("emergency_request_public.html")
+        req = EmergencyRequest(name=name, phone=phone, email=email, blood_group=blood_group, units=units, status="pending")
+        db.session.add(req); db.session.commit()
         flash("Request submitted. We will notify you soon.", "success")
         return redirect(url_for("request_blood_public"))
-    return render_template("emergency_request_public.html", BLOOD_GROUPS=BLOOD_GROUPS)
+    return render_template("emergency_request_public.html")
 
-# API Endpoints (basic)
+# APIs
 @app.route("/api/stock")
 def api_stock():
     stock = BloodStock.query.order_by(BloodStock.blood_group).all()
-    return jsonify([
-        {"blood_group": s.blood_group, "units": s.units} for s in stock
-    ])
+    return jsonify([{"blood_group": s.blood_group, "units": s.units} for s in stock])
 
 @app.route("/api/donors/count")
 def api_donors_count():

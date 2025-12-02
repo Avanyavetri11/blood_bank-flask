@@ -22,9 +22,7 @@
             <label class="form-label">Blood Group</label>
             <select name="blood_group" class="form-select" required>
               <option value="">Select</option>
-              {% for g in BLOOD_GROUPS %}
-                <option>{{ g }}</option>
-              {% endfor %}
+              {% for g in BLOOD_GROUPS %}<option>{{ g }}</option>{% endfor %}
             </select>
           </div>
           <div class="col-md-4">

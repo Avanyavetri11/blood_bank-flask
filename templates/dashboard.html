@@ -68,12 +68,14 @@
 
 {% block scripts %}
 <script>
-  const stockData = {
-    labels: {{ chart_labels|tojson }},
-    values: {{ chart_values|tojson }}
-
-
-  };
+  const labels = {{ chart_labels|tojson }};
+  const values = {{ chart_values|tojson }};
+  console.log('Chart version?', typeof Chart, 'Labels:', labels, 'Values:', values);
+  const ctx = document.getElementById('stockChart');
+  new Chart(ctx, {
+    type: 'bar',
+    data: { labels, datasets: [{ label: 'Units', data: values, backgroundColor: '#dc3545' }] },
+    options: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+  });
 </script>
-<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
 {% endblock %}
